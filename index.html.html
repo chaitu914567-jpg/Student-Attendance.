@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Student Attendance Management System</title>
+    <style>
+        body {
+            font-family: Arial;
+            background: #f4f6f9;
+            margin: 0;
+        }
+
+        .login-box {
+            width: 350px;
+            margin: 120px auto;
+            background: white;
+            padding: 25px;
+            border-radius: 8px;
+            text-align: center;
+            box-shadow: 0 0 10px rgba(0,0,0,0.1);
+        }
+
+        input, select {
+            width: 90%;
+            padding: 8px;
+            margin: 10px 0;
+        }
+
+        button {
+            padding: 8px 15px;
+            background: #007bff;
+            color: white;
+            border: none;
+            cursor: pointer;
+        }
+
+        button:hover {
+            background: #0056b3;
+        }
+
+        .dashboard {
+            width: 85%;
+            margin: 20px auto;
+        }
+
+        .card {
+            background: white;
+            padding: 15px;
+            margin: 10px 0;
+            border-radius: 8px;
+            box-shadow: 0 0 5px rgba(0,0,0,0.1);
+        }
+
+        .present { color: green; font-weight: bold; }
+        .absent { color: red; font-weight: bold; }
+
+        .topic {
+            color: blue;
+            cursor: pointer;
+            text-decoration: underline;
+        }
+
+        .modal {
+            display: none;
+            position: fixed;
+            width: 100%;
+            height: 100%;
+            left: 0;
+            top: 0;
+            background: rgba(0,0,0,0.5);
+        }
+
+        .modal-content {
+            background: white;
+            width: 400px;
+            margin: 15% auto;
+            padding: 20px;
+            border-radius: 8px;
+        }
+
+        .close {
+            float: right;
+            cursor: pointer;
+            font-size: 20px;
+        }
+
+        .logout {
+            float: right;
+            background: red;
+        }
+
+        a {
+            color: purple;
+            font-weight: bold;
+        }
+    </style>
+</head>
+
+<body>
+
+<!-- LOGIN PAGE -->
+<div id="loginPage" class="login-box">
+    <h2>Student Login</h2>
+    <input type="text" id="roll" placeholder="Roll Number">
+    <input type="password" id="password" placeholder="Password">
+    <button onclick="login()">Login</button>
+    <p id="error" style="color:red;"></p>
+</div>
+
+<!-- DASHBOARD -->
+<div id="dashboardPage" style="display:none;">
+    <div class="dashboard">
+        <button class="logout" onclick="logout()">Logout</button>
+        <div id="studentDetails" class="card"></div>
+
+        <h3>Select Date</h3>
+        <select id="dateDropdown" onchange="showAttendanceByDate()">
+            <option value="">Select Date</option>
+        </select>
+
+        <div id="attendanceContainer"></div>
+    </div>
+</div>
+
+<!-- NOTES MODAL -->
+<div id="notesModal" class="modal">
+    <div class="modal-content">
+        <span class="close" onclick="closeModal()">&times;</span>
+        <h3>Topic Notes</h3>
+        <p id="notesContent"></p>
+    </div>
+</div>
+
+<script>
+
+// ================= DATABASE =================
+
+const Student = [
+{
+    roll: "101",
+    password: "1234",
+    name: "Ravi Kumar",
+    branch: "CSE",
+    year: "2nd Year"
+}
+];
+
+const Subject = [
+{ subject_id: 1, subject_name: "Mathematics" },
+{ subject_id: 2, subject_name: "Physics" },
+{ subject_id: 3, subject_name: "Chemistry" }
+];
+
+const Attendance = [
+{ roll: "101", subject_id: 1, date: "2026-02-20", status: "Present" },
+{ roll: "101", subject_id: 2, date: "2026-02-20", status: "Absent" },
+{ roll: "101", subject_id: 1, date: "2026-02-21", status: "Present" },
+{ roll: "101", subject_id: 3, date: "2026-02-21", status: "Present" }
+];
+
+const TopicNote = [
+{ subject_id: 1, date: "2026-02-20", topic: "Matrices", notes: "Types of matrices and operations." },
+{ subject_id: 2, date: "2026-02-20", topic: "Wave Optics", notes: "Interference and diffraction concepts." },
+{ subject_id: 1, date: "2026-02-21", topic: "Determinants", notes: "Cramer's rule and applications." },
+{ subject_id: 3, date: "2026-02-21", topic: "Thermodynamics", notes: "First and second laws explained." }
+];
+
+let currentStudent = null;
+
+// ================= LOGIN =================
+
+function login() {
+    const roll = document.getElementById("roll").value;
+    const password = document.getElementById("password").value;
+
+    currentStudent = Student.find(s => s.roll === roll && s.password === password);
+
+    if (!currentStudent) {
+        document.getElementById("error").innerText = "Invalid Login";
+        return;
+    }
+
+    document.getElementById("loginPage").style.display = "none";
+    document.getElementById("dashboardPage").style.display = "block";
+
+    loadDashboard();
+}
+
+// ================= LOAD DASHBOARD =================
+
+function loadDashboard() {
+
+    const studentAttendance = Attendance.filter(a => a.roll === currentStudent.roll);
+
+    const totalClasses = studentAttendance.length;
+    const presentClasses = studentAttendance.filter(a => a.status === "Present").length;
+
+    const overallPercentage = totalClasses === 0 ? 0 :
+        ((presentClasses / totalClasses) * 100).toFixed(2);
+
+    // SUBJECT-WISE PERCENTAGE
+    let subjectWiseHTML = "<h3>Subject-wise Attendance Percentage</h3>";
+
+    Subject.forEach(subject => {
+        const subjectRecords = studentAttendance.filter(a => a.subject_id === subject.subject_id);
+        if (subjectRecords.length > 0) {
+            const total = subjectRecords.length;
+            const present = subjectRecords.filter(a => a.status === "Present").length;
+            const percent = ((present / total) * 100).toFixed(2);
+
+            subjectWiseHTML += `
+                <p>${subject.subject_name}: <strong>${percent}%</strong></p>
+            `;
+        }
+    });
+
+    document.getElementById("studentDetails").innerHTML = `
+        <h2>${currentStudent.name}</h2>
+        <p><strong>Roll:</strong> ${currentStudent.roll}</p>
+        <p><strong>Branch:</strong> ${currentStudent.branch}</p>
+        <p><strong>Year:</strong> ${currentStudent.year}</p>
+        <h3>Overall Attendance: ${overallPercentage}%</h3>
+        ${subjectWiseHTML}
+    `;
+
+    const dates = [...new Set(studentAttendance.map(a => a.date))];
+    const dropdown = document.getElementById("dateDropdown");
+    dropdown.innerHTML = `<option value="">Select Date</option>`;
+
+    dates.forEach(date => {
+        dropdown.innerHTML += `<option value="${date}">${date}</option>`;
+    });
+}
+
+// ================= SHOW DATE ATTENDANCE =================
+
+function showAttendanceByDate() {
+
+    const selectedDate = document.getElementById("dateDropdown").value;
+    const container = document.getElementById("attendanceContainer");
+    container.innerHTML = "";
+
+    if (!selectedDate) return;
+
+    const records = Attendance.filter(a =>
+        a.roll === currentStudent.roll && a.date === selectedDate
+    );
+
+    if (records.length === 0) {
+        container.innerHTML = "<p>No records found</p>";
+        return;
+    }
+
+    records.forEach(record => {
+
+        const subject = Subject.find(s => s.subject_id === record.subject_id);
+        const topicData = TopicNote.find(t =>
+            t.subject_id === record.subject_id && t.date === selectedDate
+        );
+
+        container.innerHTML += `
+            <div class="card">
+                <h4>${subject.subject_name}</h4>
+                <p>Status:
+                    <strong class="${record.status === 'Present' ? 'present' : 'absent'}">
+                        ${record.status}
+                    </strong>
+                </p>
+                <p>
+                    Topic:
+                    <span class="topic" onclick="showNotes('${topicData.notes}')">
+                        ${topicData.topic}
+                    </span>
+                </p>
+                <p>
+                    📺 Student Profile:
+                    <a href="https://youtu.be/LGe0xwz5cv4?si=MMqQG_2uBlwddVFy" target="_blank">
+                        Watch Video
+                    </a>
+                </p>
+            </div>
+        `;
+    });
+}
+
+// ================= NOTES MODAL =================
+
+function showNotes(notes) {
+    document.getElementById("notesContent").innerText = notes;
+    document.getElementById("notesModal").style.display = "block";
+}
+
+function closeModal() {
+    document.getElementById("notesModal").style.display = "none";
+}
+
+function logout() {
+    location.reload();
+}
+
+</script>
+
+</body>
+</html>
